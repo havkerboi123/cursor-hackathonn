@@ -73,11 +73,13 @@ export default function FilterSheet({
   filters,
   onChange,
   onClose,
+  tasteNote,
 }: {
   open: boolean;
   filters: Filters;
   onChange: (f: Filters) => void;
   onClose: () => void;
+  tasteNote?: string;
 }) {
   return (
     <div className={"sheet-wrap" + (open ? " open" : "")}>
@@ -85,6 +87,7 @@ export default function FilterSheet({
       <div className="sheet">
         <div className="sheet-handle" />
         <h3>Filters</h3>
+        {tasteNote && <p className="taste-note">{tasteNote}</p>}
         <FilterControls filters={filters} onChange={onChange} />
         <button className="primary wide" onClick={onClose}>
           Show results

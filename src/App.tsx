@@ -3,13 +3,11 @@ import { BagContents } from "./components/CartView";
 import Deck from "./components/Deck";
 import FilterSheet, {
   DEFAULT_FILTERS,
-  FilterControls,
   type Filters,
 } from "./components/FilterSheet";
 import Onboarding from "./components/Onboarding";
 import ProductDetail from "./components/ProductDetail";
-import { useIsDesktop } from "./hooks";
-import { PRODUCTS } from "./products";
+import { ALL_BRANDS, PRODUCTS } from "./products";
 import {
   learn,
   loadCart,
@@ -23,10 +21,9 @@ import {
   topTags,
   type Profile,
 } from "./prefs";
-import type { CartItem, Product, Size } from "./types";
+import type { Brand, CartItem, Product, Size } from "./types";
 
 export default function App() {
-  const isDesktop = useIsDesktop();
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
@@ -84,6 +81,15 @@ export default function App() {
     });
   }
 
+  function toggleBrand(b: Brand) {
+    setFilters((f) => ({
+      ...f,
+      brands: f.brands.includes(b)
+        ? f.brands.filter((x) => x !== b)
+        : [...f.brands, b],
+    }));
+  }
+
   function startOver() {
     setPassed([]);
     setPrefs(resetPrefs());
@@ -121,111 +127,53 @@ export default function App() {
     </div>
   );
 
-  const deckEl = (
-    <Deck
-      key={round}
-      products={deck}
-      onSwipe={onSwipe}
-      onOpen={setDetail}
-      onEmpty={emptyState}
-    />
-  );
-
   return (
-    <div className={"site" + (isDesktop ? " desktop" : "")}>
-      <header className="site-header">
-        <div className="hdr-inner">
-          <span className="logo">Rack</span>
-          {isDesktop && (
-            <nav className="hdr-nav">
-              <span className="on">Discover</span>
-              <span>New in</span>
-              <span>Sale</span>
-            </nav>
-          )}
-          <div className="hdr-actions">
-            {!isDesktop && (
-              <button
-                className={"icon-btn" + (activeFilterCount ? " badged" : "")}
-                onClick={() => setFiltersOpen(true)}
-                aria-label="Filters"
-              >
-                ⚙
-                {activeFilterCount > 0 && (
-                  <i className="badge">{activeFilterCount}</i>
-                )}
-              </button>
-            )}
-            <button
-              className="bag-btn"
-              onClick={() => setBagOpen(true)}
-              aria-label="Open bag"
-            >
-              <span className="bag-ico">🛍</span>
-              <span className="bag-label">Bag</span>
-              <strong>{cart.length}</strong>
-            </button>
-          </div>
+    <div className="app">
+      <header className="bar">
+        <span className="logo">Rack</span>
+        <div className="bar-actions">
+          <button
+            className={"pill-btn" + (activeFilterCount ? " active" : "")}
+            onClick={() => setFiltersOpen(true)}
+          >
+            Filters{activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+          </button>
+          <button className="pill-btn" onClick={() => setBagOpen(true)}>
+            <span className="bag-ico">🛍</span>
+            <b>{cart.length}</b>
+          </button>
         </div>
       </header>
 
-      {isDesktop ? (
-        <main className="site-main">
-          <aside className="rail">
-            <div className="panel">
-              <h3>{profile.name}’s taste</h3>
-              {tags.length ? (
-                <div className="taste-chips">
-                  {tags.map((t) => (
-                    <span className="taste-chip" key={t}>
-                      {t}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="muted">
-                  Swipe a few pieces — your feed re-orders around what you keep.
-                </p>
-              )}
-            </div>
-            <div className="panel">
-              <h3>Filters</h3>
-              <FilterControls filters={filters} onChange={setFilters} />
-            </div>
-          </aside>
+      <div className="quickfilters">
+        {ALL_BRANDS.map((b) => (
+          <button
+            key={b}
+            className={"qf-chip" + (filters.brands.includes(b) ? " on" : "")}
+            onClick={() => toggleBrand(b)}
+          >
+            {b}
+          </button>
+        ))}
+      </div>
 
-          <section className="stage-col">
-            {deckEl}
-            <p className="hint">
-              <kbd>←</kbd> skip <span>·</span> <kbd>→</kbd> keep <span>·</span>{" "}
-              tap card for details
-            </p>
-          </section>
-        </main>
-      ) : (
-        <main className="stage">
-          {tags.length > 0 && (
-            <div className="taste">
-              <span className="muted">Learning your taste:</span>
-              {tags.map((t) => (
-                <span className="taste-chip" key={t}>
-                  {t}
-                </span>
-              ))}
-            </div>
-          )}
-          {deckEl}
-        </main>
-      )}
-
-      {!isDesktop && (
-        <FilterSheet
-          open={filtersOpen}
-          filters={filters}
-          onChange={setFilters}
-          onClose={() => setFiltersOpen(false)}
+      <main className="swipe-area">
+        <Deck
+          key={round}
+          products={deck}
+          onSwipe={onSwipe}
+          onOpen={setDetail}
+          onEmpty={emptyState}
         />
-      )}
+      </main>
+
+      <FilterSheet
+        open={filtersOpen}
+        filters={filters}
+        onChange={setFilters}
+        onClose={() => setFiltersOpen(false)}
+        tasteNote={tags.length ? `Feed tuned to ${tags.join(" · ")}` : undefined}
+      />
 
       <div className={"drawer-wrap" + (bagOpen ? " open" : "")}>
         <div className="scrim" onClick={() => setBagOpen(false)} />
