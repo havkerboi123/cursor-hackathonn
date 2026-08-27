@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
 import type { Product } from "../types";
 
@@ -60,6 +60,7 @@ export default function Deck({
   const [index, setIndex] = useState(0);
   const topRef = useRef<HTMLDivElement>(null);
   const drag = useRef({ x: 0, active: false, startX: 0 });
+  const busy = useRef(false);
 
   const current = products[index];
   const next = products[index + 1];
@@ -86,7 +87,8 @@ export default function Deck({
   }
 
   function fling(dir: Dir) {
-    if (!current) return;
+    if (!current || busy.current) return;
+    busy.current = true;
     const el = topRef.current;
     if (el) {
       el.style.transition = "transform .35s ease, opacity .35s ease";
@@ -99,8 +101,19 @@ export default function Deck({
     window.setTimeout(() => {
       setIndex((i) => i + 1);
       resetStyle();
+      busy.current = false;
     }, 300);
   }
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "ArrowRight") fling("right");
+      else if (e.key === "ArrowLeft") fling("left");
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current]);
 
   function onDown(e: ReactPointerEvent) {
     drag.current = { x: 0, active: true, startX: e.clientX };

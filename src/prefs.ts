@@ -1,7 +1,17 @@
-import type { CartItem, Product } from "./types";
+import type { Brand, CartItem, Product } from "./types";
 
 const PREFS_KEY = "rack_prefs_v1";
 const CART_KEY = "rack_cart_v1";
+const PROFILE_KEY = "rack_profile_v1";
+
+export type Gender = "Womenswear" | "Menswear" | "Everything";
+
+export interface Profile {
+  name: string;
+  age: number | null;
+  gender: Gender;
+  favBrands: Brand[];
+}
 
 export interface Prefs {
   brand: Record<string, number>;
@@ -86,4 +96,30 @@ export function loadCart(): CartItem[] {
 
 export function saveCart(items: CartItem[]) {
   write(CART_KEY, items);
+}
+
+export function loadProfile(): Profile | null {
+  return read<Profile | null>(PROFILE_KEY, null);
+}
+
+export function saveProfile(p: Profile) {
+  write(PROFILE_KEY, p);
+}
+
+export function clearProfile() {
+  try {
+    localStorage.removeItem(PROFILE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Turn the onboarding answers into a starting taste model. */
+export function prefsFromProfile(p: Profile): Prefs {
+  const brand: Record<string, number> = {};
+  p.favBrands.forEach((b) => {
+    brand[b] = 3;
+  });
+  write(PREFS_KEY, { brand, category: {}, price: {} });
+  return { brand, category: {}, price: {} };
 }
