@@ -1,7 +1,24 @@
 import type { Brand, Product, Size } from "./types";
 
-// Per-brand shipping + origin. The pitch: one cart, one shipping fee.
-export const BRAND_INFO: Record<Brand, { shipsFrom: string; shipping: number }> = {
+/**
+ * The catalogue. In the MVP this is a hand-built file; in production it would
+ * be fed by each store's API (Shopify Storefront, etc.). Either way, THIS is
+ * the only file a new brand — or a new country — needs to touch. Nothing in
+ * the UI or the recommender knows the brand list.
+ *
+ * Images: Outfitters / Gul Ahmed / J. use the stores' real product photos
+ * (their CDNs allow hotlinking). Sapphire and Khaadi lazy-load behind a
+ * bot wall, so those rows fall back to representative stock imagery — the
+ * product links are still the genuine article.
+ */
+
+// Per-brand delivery: origin city + what that store charges to ship direct.
+// The gap between the sum of these and COMBINED_SHIPPING is the saving Pasand
+// surfaces in the bag.
+export const BRAND_INFO: Record<
+  Brand,
+  { shipsFrom: string; shipping: number }
+> = {
   Outfitters: { shipsFrom: "Lahore", shipping: 220 },
   Sapphire: { shipsFrom: "Lahore", shipping: 250 },
   "Gul Ahmed": { shipsFrom: "Karachi", shipping: 199 },
@@ -9,17 +26,22 @@ export const BRAND_INFO: Record<Brand, { shipsFrom: string; shipping: number }> 
   Khaadi: { shipsFrom: "Karachi", shipping: 250 },
 };
 
-export const COMBINED_SHIPPING = 249; // flat, no matter how many brands
+/** One flat delivery fee for the whole bag, however many stores it spans. */
+export const COMBINED_SHIPPING = 249;
 
+// Shared size sets to keep the seed list below readable.
 const S: Size[] = ["S", "M", "L", "XL"];
 const SM: Size[] = ["S", "M", "L"];
 
+// URL builders so each seed row stays a single line.
 const SHOPIFY = (store: string, file: string) =>
   `https://cdn.shopify.com/s/files/1/${store}/files/${file}?width=900`;
 
 const UNSPLASH = (id: string) =>
   `https://images.unsplash.com/${id}?q=75&w=900&auto=format&fit=crop`;
 
+// Gradient shown under each photo while it loads, and as the fallback if the
+// image 404s — so a card is never blank.
 const PALETTE: [string, string][] = [
   ["#e9e4dc", "#b7a98f"],
   ["#d7e3e6", "#7d9aa3"],

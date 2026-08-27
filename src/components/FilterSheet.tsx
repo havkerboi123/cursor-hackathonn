@@ -1,20 +1,15 @@
-import { ALL_BRANDS, ALL_SIZES } from "../products";
-import type { Brand, Size } from "../types";
-
-export interface Filters {
-  brands: Brand[];
-  sizes: Size[];
-  maxPrice: number;
-}
-
-export const DEFAULT_FILTERS: Filters = { brands: [], sizes: [], maxPrice: 15000 };
+// Bottom-sheet filter panel: brand / size / price, plus a read-only line
+// showing what the feed has learned so far. The brand chips here mirror the
+// quick strip in the header — same state, two entry points.
+import { DEFAULT_FILTERS, PRICE_CEILING, type Filters } from "../lib/filters";
+import { ALL_BRANDS, ALL_SIZES } from "../lib/products";
 
 function toggle<T>(list: T[], item: T): T[] {
   return list.includes(item) ? list.filter((x) => x !== item) : [...list, item];
 }
 
-/** The controls themselves — reused in the mobile sheet and the desktop rail. */
-export function FilterControls({
+/** The controls themselves — shared by the sheet body. */
+function FilterControls({
   filters,
   onChange,
 }: {
@@ -29,7 +24,10 @@ export function FilterControls({
           <button
             key={b}
             className={"chip" + (filters.brands.includes(b) ? " on" : "")}
-            onClick={() => onChange({ ...filters, brands: toggle(filters.brands, b) })}
+            aria-pressed={filters.brands.includes(b)}
+            onClick={() =>
+              onChange({ ...filters, brands: toggle(filters.brands, b) })
+            }
           >
             {b}
           </button>
@@ -42,7 +40,10 @@ export function FilterControls({
           <button
             key={s}
             className={"chip" + (filters.sizes.includes(s) ? " on" : "")}
-            onClick={() => onChange({ ...filters, sizes: toggle(filters.sizes, s) })}
+            aria-pressed={filters.sizes.includes(s)}
+            onClick={() =>
+              onChange({ ...filters, sizes: toggle(filters.sizes, s) })
+            }
           >
             {s}
           </button>
@@ -55,10 +56,13 @@ export function FilterControls({
       <input
         type="range"
         min={1000}
-        max={15000}
+        max={PRICE_CEILING}
         step={500}
+        aria-label="Maximum price"
         value={filters.maxPrice}
-        onChange={(e) => onChange({ ...filters, maxPrice: Number(e.target.value) })}
+        onChange={(e) =>
+          onChange({ ...filters, maxPrice: Number(e.target.value) })
+        }
       />
 
       <button className="ghost sm" onClick={() => onChange(DEFAULT_FILTERS)}>

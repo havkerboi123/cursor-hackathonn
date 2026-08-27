@@ -1,5 +1,9 @@
+// Full-screen product view, opened by tapping a card. Because Pasand is an
+// aggregator, the primary outbound action is "View on <brand>" — a real link
+// to the store's own product page. Add / Skip here route through the same
+// handleSwipe path as the deck so the recommender still learns from it.
 import { useEffect } from "react";
-import type { Product } from "../types";
+import type { Product } from "../lib/types";
 
 export default function ProductDetail({
   product,
@@ -31,6 +35,8 @@ export default function ProductDetail({
 
         <div
           className="pd-photo"
+          role="img"
+          aria-label={`${product.name} by ${product.brand}`}
           style={{
             backgroundImage: `url("${product.image}"), linear-gradient(150deg, ${product.colors[0]}, ${product.colors[1]})`,
           }}

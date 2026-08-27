@@ -1,27 +1,14 @@
-import { COMBINED_SHIPPING } from "../products";
-import type { Brand, CartItem } from "../types";
+import { summariseBag } from "../lib/bag";
+import type { CartItem } from "../lib/types";
 
-export function BagContents({
+/** The bag list + totals. Rendered inside the slide-in drawer. */
+export default function BagContents({
   items,
   onRemove,
 }: {
   items: CartItem[];
   onRemove: (id: string) => void;
 }) {
-  const byBrand = items.reduce<Record<string, CartItem[]>>((acc, it) => {
-    (acc[it.product.brand] ||= []).push(it);
-    return acc;
-  }, {});
-  const brands = Object.keys(byBrand) as Brand[];
-
-  const subtotal = items.reduce((s, it) => s + it.product.price, 0);
-  const separateShipping = brands.reduce(
-    (s, b) => s + byBrand[b][0].product.shipping,
-    0,
-  );
-  const saved = Math.max(0, separateShipping - COMBINED_SHIPPING);
-  const total = items.length ? subtotal + COMBINED_SHIPPING : 0;
-
   if (items.length === 0) {
     return (
       <p className="muted center pad">
@@ -30,22 +17,26 @@ export function BagContents({
     );
   }
 
+  const { groups, subtotal, combinedShipping, saved, total } =
+    summariseBag(items);
+
   return (
     <>
       <div className="cart-scroll">
-        {brands.map((b) => (
-          <div className="brand-group" key={b}>
+        {groups.map((group) => (
+          <div className="brand-group" key={group.brand}>
             <div className="brand-group-head">
-              <strong>{b}</strong>
+              <strong>{group.brand}</strong>
               <span className="muted">
-                Ships from {byBrand[b][0].product.shipsFrom} · PKR{" "}
-                {byBrand[b][0].product.shipping}
+                Ships from {group.shipsFrom} · PKR {group.shipping}
               </span>
             </div>
-            {byBrand[b].map((it) => (
+            {group.items.map((it) => (
               <div className="line-item" key={it.product.id}>
                 <div
                   className="li-thumb"
+                  role="img"
+                  aria-label={it.product.name}
                   style={{
                     backgroundImage: `url("${it.product.image}"), linear-gradient(150deg, ${it.product.colors[0]}, ${it.product.colors[1]})`,
                   }}
@@ -56,7 +47,10 @@ export function BagContents({
                 </div>
                 <div className="li-right">
                   <span>PKR {it.product.price.toLocaleString()}</span>
-                  <button className="link" onClick={() => onRemove(it.product.id)}>
+                  <button
+                    className="link"
+                    onClick={() => onRemove(it.product.id)}
+                  >
                     Remove
                   </button>
                 </div>
@@ -73,13 +67,13 @@ export function BagContents({
         </div>
         <div className="sum-row">
           <span>Combined shipping</span>
-          <span>PKR {COMBINED_SHIPPING}</span>
+          <span>PKR {combinedShipping}</span>
         </div>
         {saved > 0 && (
           <div className="sum-row saved">
             <span>You saved</span>
             <span>
-              PKR {saved.toLocaleString()} · {brands.length} stores
+              PKR {saved.toLocaleString()} · {groups.length} stores
             </span>
           </div>
         )}
@@ -90,27 +84,5 @@ export function BagContents({
         <button className="primary wide">Checkout</button>
       </div>
     </>
-  );
-}
-
-export default function CartView({
-  items,
-  onRemove,
-  onBack,
-}: {
-  items: CartItem[];
-  onRemove: (id: string) => void;
-  onBack: () => void;
-}) {
-  return (
-    <div className="cart">
-      <div className="cart-head">
-        <button className="back" onClick={onBack}>
-          ‹
-        </button>
-        <h2>Your bag · {items.length}</h2>
-      </div>
-      <BagContents items={items} onRemove={onRemove} />
-    </div>
   );
 }

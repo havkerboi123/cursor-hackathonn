@@ -1,169 +1,214 @@
-import { useMemo, useState } from "react";
-import { BagContents } from "./components/CartView";
+import { useEffect, useMemo, useState } from "react";
+import BagContents from "./components/Bag";
 import Deck from "./components/Deck";
-import FilterSheet, {
-  DEFAULT_FILTERS,
-  type Filters,
-} from "./components/FilterSheet";
+import FilterSheet from "./components/FilterSheet";
 import Onboarding from "./components/Onboarding";
 import ProductDetail from "./components/ProductDetail";
-import { ALL_BRANDS, PRODUCTS } from "./products";
+import Wordmark from "./components/Wordmark";
 import {
+  activeFilterCount,
+  DEFAULT_FILTERS,
+  type Filters,
+} from "./lib/filters";
+import { buildDeck } from "./lib/feed";
+import { ALL_BRANDS, PRODUCTS } from "./lib/products";
+import {
+  emptyTaste,
   learn,
+  type SwipeKind,
+  tasteFromProfile,
+  topTags,
+} from "./lib/recommender";
+import {
   loadCart,
-  loadPrefs,
   loadProfile,
-  prefsFromProfile,
-  resetPrefs,
+  loadTaste,
   saveCart,
   saveProfile,
-  scoreProduct,
-  topTags,
-  type Profile,
-} from "./prefs";
-import type { Brand, CartItem, Product, Size } from "./types";
+  saveTaste,
+} from "./lib/storage";
+import type { Brand, CartItem, Product, Profile, Size } from "./lib/types";
 
+/**
+ * App is the only stateful component. Everything below it is presentational and
+ * every decision it makes is delegated to a pure function in `src/lib`, so the
+ * interesting logic stays testable and this file stays a wiring diagram.
+ *
+ * MVP scope: state lives in React + localStorage, not a backend. That's a
+ * deliberate call — the whole product thesis (swipe discovery + one bag + one
+ * shipping fee) is demonstrable client-side, and it keeps the demo installable
+ * as a static site. The seams for a real API are the `src/lib` modules.
+ */
 export default function App() {
-  const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
+  // --- persisted domain state (rehydrated from localStorage on first render) ---
+  const [profile, setProfile] = useState<Profile | null>(loadProfile);
+  const [taste, setTaste] = useState(loadTaste);
+  const [cart, setCart] = useState<CartItem[]>(loadCart);
+
+  // --- session-only state ---
+  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
+  // ids the user swiped away this session; kept in state (not persisted) so
+  // "Start over" can bring them back.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  // bumped by "Start over" purely to remount <Deck> and reset its internal index.
+  const [resetNonce, setResetNonce] = useState(0);
+
+  // --- transient UI state ---
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [detail, setDetail] = useState<Product | null>(null);
-  const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
-  const [prefs, setPrefs] = useState(() => loadPrefs());
-  const [cart, setCart] = useState<CartItem[]>(() => loadCart());
-  const [passed, setPassed] = useState<string[]>([]);
-  const [round, setRound] = useState(0);
 
-  const inCart = useMemo(() => new Set(cart.map((c) => c.product.id)), [cart]);
+  // Persist each slice as it changes. Doing this in effects (rather than inside
+  // the setState updaters) keeps the reducers pure and free of I/O.
+  useEffect(() => saveTaste(taste), [taste]);
+  useEffect(() => saveCart(cart), [cart]);
+  useEffect(() => {
+    if (profile) saveProfile(profile);
+  }, [profile]);
 
-  const deck = useMemo(() => {
-    const list = PRODUCTS.filter((p) => {
-      if (inCart.has(p.id) || passed.includes(p.id)) return false;
-      if (filters.brands.length && !filters.brands.includes(p.brand)) return false;
-      if (filters.sizes.length && !p.sizes.some((s) => filters.sizes.includes(s)))
-        return false;
-      if (p.price > filters.maxPrice) return false;
-      return true;
-    });
-    return list
-      .map((p) => ({ p, s: scoreProduct(prefs, p) }))
-      .sort((a, b) => b.s - a.s || a.p.id.localeCompare(b.p.id))
-      .map((x) => x.p);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, prefs, inCart, passed, round]);
+  const inBag = useMemo(
+    () => new Set(cart.map((item) => item.product.id)),
+    [cart],
+  );
 
-  function pickSize(p: Product): Size {
+  // A product is out of the deck once it's been bagged or swiped away.
+  const excludeIds = useMemo(() => {
+    const ids = new Set(skipped);
+    for (const id of inBag) ids.add(id);
+    return ids;
+  }, [skipped, inBag]);
+
+  // The curated feed. Recomputes only when an input actually changes, and every
+  // swipe changes `taste`, so the deck re-ranks live as you use it.
+  const deck = useMemo(
+    () => buildDeck({ all: PRODUCTS, filters, taste, profile, excludeIds }),
+    [filters, taste, profile, excludeIds],
+  );
+
+  // Auto-pick a size: honour the size filter if one is set, else the middle
+  // size. MVP stand-in for a real size picker.
+  function preferredSize(p: Product): Size {
     return (
       p.sizes.find((s) => filters.sizes.includes(s)) ??
       p.sizes[Math.floor(p.sizes.length / 2)]
     );
   }
 
-  function onSwipe(p: Product, dir: "left" | "right") {
-    setPrefs((prev) => learn(prev, p, dir === "right"));
-    if (dir === "right") {
-      setCart((prev) => {
-        if (prev.some((c) => c.product.id === p.id)) return prev;
-        const next = [...prev, { product: p, size: pickSize(p) }];
-        saveCart(next);
-        return next;
-      });
+  // Single entry point for every swipe, from the deck, the buttons, or the
+  // detail modal. Feeds the recommender first; only a "like" reaches the bag.
+  function handleSwipe(product: Product, kind: SwipeKind) {
+    setTaste((prev) => learn(prev, product, kind));
+    if (kind === "like") {
+      setCart((prev) =>
+        prev.some((it) => it.product.id === product.id)
+          ? prev // guard against double-add from the modal
+          : [...prev, { product, size: preferredSize(product) }],
+      );
     } else {
-      setPassed((prev) => (prev.includes(p.id) ? prev : [...prev, p.id]));
+      setSkipped((prev) => new Set(prev).add(product.id));
     }
   }
 
-  function removeFromCart(id: string) {
-    setCart((prev) => {
-      const next = prev.filter((c) => c.product.id !== id);
-      saveCart(next);
-      return next;
-    });
+  function removeFromBag(id: string) {
+    setCart((prev) => prev.filter((it) => it.product.id !== id));
   }
 
-  function toggleBrand(b: Brand) {
+  function toggleBrand(brand: Brand) {
     setFilters((f) => ({
       ...f,
-      brands: f.brands.includes(b)
-        ? f.brands.filter((x) => x !== b)
-        : [...f.brands, b],
+      brands: f.brands.includes(brand)
+        ? f.brands.filter((b) => b !== brand)
+        : [...f.brands, brand],
     }));
   }
 
+  // Wipe the learned model and bring every skipped card back — handy for the
+  // demo, and the honest "reset my recommendations" affordance.
   function startOver() {
-    setPassed([]);
-    setPrefs(resetPrefs());
-    setRound((r) => r + 1);
+    setSkipped(new Set());
+    setTaste(emptyTaste());
+    setResetNonce((n) => n + 1);
   }
 
-  function completeOnboarding(p: Profile) {
-    saveProfile(p);
-    setProfile(p);
-    setPrefs(prefsFromProfile(p));
-  }
-
+  // First run: no profile yet → show onboarding. Its answers seed the taste
+  // model so the very first card is already relevant (see tasteFromProfile).
   if (!profile) {
-    return <Onboarding onDone={completeOnboarding} />;
+    return (
+      <Onboarding
+        onDone={(p) => {
+          setProfile(p);
+          setTaste(tasteFromProfile(p));
+        }}
+      />
+    );
   }
 
-  const activeFilterCount =
-    filters.brands.length +
-    filters.sizes.length +
-    (filters.maxPrice < 15000 ? 1 : 0);
-  const tags = topTags(prefs);
-
-  const emptyState = (
-    <div className="empty-state">
-      <div className="empty-emoji">✨</div>
-      <h3>That’s everything for now</h3>
-      <p className="muted">
-        {cart.length
-          ? `${cart.length} item${cart.length > 1 ? "s" : ""} waiting in your bag.`
-          : "Loosen the filters or start over."}
-      </p>
-      <button className="primary" onClick={startOver}>
-        Start over
-      </button>
-    </div>
-  );
+  const filterCount = activeFilterCount(filters);
+  const tags = topTags(taste);
 
   return (
     <div className="app">
       <header className="bar">
-        <span className="logo">Pasand</span>
+        <Wordmark className="logo" />
         <div className="bar-actions">
           <button
-            className={"pill-btn" + (activeFilterCount ? " active" : "")}
+            className={"pill-btn" + (filterCount ? " active" : "")}
             onClick={() => setFiltersOpen(true)}
           >
-            Filters{activeFilterCount > 0 && <b>{activeFilterCount}</b>}
+            Filters{filterCount > 0 && <b>{filterCount}</b>}
           </button>
-          <button className="pill-btn" onClick={() => setBagOpen(true)}>
-            <span className="bag-ico">🛍</span>
-            <b>{cart.length}</b>
+          <button
+            className="pill-btn"
+            onClick={() => setBagOpen(true)}
+            aria-label={`Open bag, ${cart.length} item${cart.length === 1 ? "" : "s"}`}
+          >
+            <span className="bag-ico" aria-hidden="true">
+              🛍
+            </span>
+            <b key={cart.length} className="bag-count">
+              {cart.length}
+            </b>
           </button>
         </div>
       </header>
 
       <div className="quickfilters">
-        {ALL_BRANDS.map((b) => (
+        {ALL_BRANDS.map((brand) => (
           <button
-            key={b}
-            className={"qf-chip" + (filters.brands.includes(b) ? " on" : "")}
-            onClick={() => toggleBrand(b)}
+            key={brand}
+            className={
+              "qf-chip" + (filters.brands.includes(brand) ? " on" : "")
+            }
+            aria-pressed={filters.brands.includes(brand)}
+            onClick={() => toggleBrand(brand)}
           >
-            {b}
+            {brand}
           </button>
         ))}
       </div>
 
       <main className="swipe-area">
         <Deck
-          key={round}
+          key={resetNonce}
           products={deck}
-          onSwipe={onSwipe}
+          onSwipe={handleSwipe}
           onOpen={setDetail}
-          onEmpty={emptyState}
+          onEmpty={
+            <div className="empty-state">
+              <div className="empty-emoji" aria-hidden="true">
+                ✨
+              </div>
+              <h3>That’s everything for now</h3>
+              <p className="muted">
+                {cart.length
+                  ? `${cart.length} item${cart.length > 1 ? "s" : ""} waiting in your bag.`
+                  : "Loosen the filters or start over."}
+              </p>
+              <button className="primary" onClick={startOver}>
+                Start over
+              </button>
+            </div>
+          }
         />
       </main>
 
@@ -172,12 +217,14 @@ export default function App() {
         filters={filters}
         onChange={setFilters}
         onClose={() => setFiltersOpen(false)}
-        tasteNote={tags.length ? `Feed tuned to ${tags.join(" · ")}` : undefined}
+        tasteNote={
+          tags.length ? `Feed tuned to ${tags.join(" · ")}` : undefined
+        }
       />
 
       <div className={"drawer-wrap" + (bagOpen ? " open" : "")}>
         <div className="scrim" onClick={() => setBagOpen(false)} />
-        <aside className="drawer">
+        <aside className="drawer" aria-label="Your bag">
           <div className="drawer-head">
             <h3>Your bag · {cart.length}</h3>
             <button
@@ -188,21 +235,21 @@ export default function App() {
               ✕
             </button>
           </div>
-          <BagContents items={cart} onRemove={removeFromCart} />
+          <BagContents items={cart} onRemove={removeFromBag} />
         </aside>
       </div>
 
       {detail && (
         <ProductDetail
           product={detail}
-          inBag={inCart.has(detail.id)}
+          inBag={inBag.has(detail.id)}
           onClose={() => setDetail(null)}
           onAdd={(p) => {
-            onSwipe(p, "right");
+            handleSwipe(p, "like");
             setDetail(null);
           }}
           onSkip={(p) => {
-            onSwipe(p, "left");
+            handleSwipe(p, "pass");
             setDetail(null);
           }}
         />
