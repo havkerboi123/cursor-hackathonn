@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import CartView, { BagContents } from "./components/CartView";
+import { BagContents } from "./components/CartView";
 import Deck from "./components/Deck";
 import FilterSheet, {
   DEFAULT_FILTERS,
@@ -7,6 +7,7 @@ import FilterSheet, {
   type Filters,
 } from "./components/FilterSheet";
 import Onboarding from "./components/Onboarding";
+import ProductDetail from "./components/ProductDetail";
 import { useIsDesktop } from "./hooks";
 import { PRODUCTS } from "./products";
 import {
@@ -24,13 +25,12 @@ import {
 } from "./prefs";
 import type { CartItem, Product, Size } from "./types";
 
-type View = "swipe" | "cart";
-
 export default function App() {
   const isDesktop = useIsDesktop();
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
-  const [view, setView] = useState<View>("swipe");
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [bagOpen, setBagOpen] = useState(false);
+  const [detail, setDetail] = useState<Product | null>(null);
   const [filters, setFilters] = useState<Filters>(DEFAULT_FILTERS);
   const [prefs, setPrefs] = useState(() => loadPrefs());
   const [cart, setCart] = useState<CartItem[]>(() => loadCart());
@@ -56,19 +56,23 @@ export default function App() {
   }, [filters, prefs, inCart, passed, round]);
 
   function pickSize(p: Product): Size {
-    return p.sizes.find((s) => filters.sizes.includes(s)) ?? p.sizes[Math.floor(p.sizes.length / 2)];
+    return (
+      p.sizes.find((s) => filters.sizes.includes(s)) ??
+      p.sizes[Math.floor(p.sizes.length / 2)]
+    );
   }
 
   function onSwipe(p: Product, dir: "left" | "right") {
     setPrefs((prev) => learn(prev, p, dir === "right"));
     if (dir === "right") {
       setCart((prev) => {
+        if (prev.some((c) => c.product.id === p.id)) return prev;
         const next = [...prev, { product: p, size: pickSize(p) }];
         saveCart(next);
         return next;
       });
     } else {
-      setPassed((prev) => [...prev, p.id]);
+      setPassed((prev) => (prev.includes(p.id) ? prev : [...prev, p.id]));
     }
   }
 
@@ -90,9 +94,6 @@ export default function App() {
     saveProfile(p);
     setProfile(p);
     setPrefs(prefsFromProfile(p));
-    if (p.favBrands.length) {
-      setFilters((f) => ({ ...f, brands: [] }));
-    }
   }
 
   if (!profile) {
@@ -100,13 +101,15 @@ export default function App() {
   }
 
   const activeFilterCount =
-    filters.brands.length + filters.sizes.length + (filters.maxPrice < 15000 ? 1 : 0);
+    filters.brands.length +
+    filters.sizes.length +
+    (filters.maxPrice < 15000 ? 1 : 0);
   const tags = topTags(prefs);
 
   const emptyState = (
     <div className="empty-state">
-      <div className="empty-emoji">🧺</div>
-      <h3>That’s the whole rack</h3>
+      <div className="empty-emoji">✨</div>
+      <h3>That’s everything for now</h3>
       <p className="muted">
         {cart.length
           ? `${cart.length} item${cart.length > 1 ? "s" : ""} waiting in your bag.`
@@ -116,6 +119,16 @@ export default function App() {
         Start over
       </button>
     </div>
+  );
+
+  const deckEl = (
+    <Deck
+      key={round}
+      products={deck}
+      onSwipe={onSwipe}
+      onOpen={setDetail}
+      onEmpty={emptyState}
+    />
   );
 
   return (
@@ -132,28 +145,26 @@ export default function App() {
           )}
           <div className="hdr-actions">
             {!isDesktop && (
-              <>
-                <button
-                  className={"icon-btn" + (activeFilterCount ? " badged" : "")}
-                  onClick={() => setFiltersOpen(true)}
-                  aria-label="Filters"
-                >
-                  ⚙{activeFilterCount > 0 && <i className="badge">{activeFilterCount}</i>}
-                </button>
-                <button
-                  className={"icon-btn" + (cart.length ? " badged" : "")}
-                  onClick={() => setView(view === "cart" ? "swipe" : "cart")}
-                  aria-label="Bag"
-                >
-                  🛍{cart.length > 0 && <i className="badge">{cart.length}</i>}
-                </button>
-              </>
+              <button
+                className={"icon-btn" + (activeFilterCount ? " badged" : "")}
+                onClick={() => setFiltersOpen(true)}
+                aria-label="Filters"
+              >
+                ⚙
+                {activeFilterCount > 0 && (
+                  <i className="badge">{activeFilterCount}</i>
+                )}
+              </button>
             )}
-            {isDesktop && (
-              <span className="hdr-bag">
-                Bag <strong>{cart.length}</strong>
-              </span>
-            )}
+            <button
+              className="bag-btn"
+              onClick={() => setBagOpen(true)}
+              aria-label="Open bag"
+            >
+              <span className="bag-ico">🛍</span>
+              <span className="bag-label">Bag</span>
+              <strong>{cart.length}</strong>
+            </button>
           </div>
         </div>
       </header>
@@ -184,23 +195,16 @@ export default function App() {
           </aside>
 
           <section className="stage-col">
-            <Deck key={round} products={deck} onSwipe={onSwipe} onEmpty={emptyState} />
+            {deckEl}
             <p className="hint">
-              <kbd>←</kbd> skip <span>·</span> <kbd>→</kbd> keep <span>·</span> or drag
-              the card
+              <kbd>←</kbd> skip <span>·</span> <kbd>→</kbd> keep <span>·</span>{" "}
+              tap card for details
             </p>
           </section>
-
-          <aside className="rail">
-            <div className="panel bag-panel">
-              <h3>Your bag · {cart.length}</h3>
-              <BagContents items={cart} onRemove={removeFromCart} />
-            </div>
-          </aside>
         </main>
       ) : (
         <main className="stage">
-          {tags.length > 0 && view === "swipe" && (
+          {tags.length > 0 && (
             <div className="taste">
               <span className="muted">Learning your taste:</span>
               {tags.map((t) => (
@@ -210,15 +214,7 @@ export default function App() {
               ))}
             </div>
           )}
-          {view === "swipe" ? (
-            <Deck key={round} products={deck} onSwipe={onSwipe} onEmpty={emptyState} />
-          ) : (
-            <CartView
-              items={cart}
-              onRemove={removeFromCart}
-              onBack={() => setView("swipe")}
-            />
-          )}
+          {deckEl}
         </main>
       )}
 
@@ -228,6 +224,39 @@ export default function App() {
           filters={filters}
           onChange={setFilters}
           onClose={() => setFiltersOpen(false)}
+        />
+      )}
+
+      <div className={"drawer-wrap" + (bagOpen ? " open" : "")}>
+        <div className="scrim" onClick={() => setBagOpen(false)} />
+        <aside className="drawer">
+          <div className="drawer-head">
+            <h3>Your bag · {cart.length}</h3>
+            <button
+              className="drawer-close"
+              onClick={() => setBagOpen(false)}
+              aria-label="Close bag"
+            >
+              ✕
+            </button>
+          </div>
+          <BagContents items={cart} onRemove={removeFromCart} />
+        </aside>
+      </div>
+
+      {detail && (
+        <ProductDetail
+          product={detail}
+          inBag={inCart.has(detail.id)}
+          onClose={() => setDetail(null)}
+          onAdd={(p) => {
+            onSwipe(p, "right");
+            setDetail(null);
+          }}
+          onSkip={(p) => {
+            onSwipe(p, "left");
+            setDetail(null);
+          }}
         />
       )}
     </div>

@@ -20,6 +20,7 @@ function CardFace({ p, behind }: { p: Product; behind?: boolean }) {
         <div className="card-top">
           <span className="chip store">{p.brand}</span>
           <span className="chip cat">{p.category}</span>
+          <span className="chip info">Tap for details</span>
         </div>
 
         <div className="tint like" />
@@ -51,10 +52,12 @@ function CardFace({ p, behind }: { p: Product; behind?: boolean }) {
 export default function Deck({
   products,
   onSwipe,
+  onOpen,
   onEmpty,
 }: {
   products: Product[];
   onSwipe: (p: Product, dir: Dir) => void;
+  onOpen: (p: Product) => void;
   onEmpty: ReactNode;
 }) {
   const [index, setIndex] = useState(0);
@@ -129,7 +132,10 @@ export default function Deck({
     drag.current.active = false;
     const dx = drag.current.x;
     if (Math.abs(dx) > 110) fling(dx > 0 ? "right" : "left");
-    else paint(0, true);
+    else if (Math.abs(dx) < 6 && !busy.current) {
+      paint(0, false);
+      onOpen(current);
+    } else paint(0, true);
   }
 
   if (!current) return <div className="deck empty">{onEmpty}</div>;
