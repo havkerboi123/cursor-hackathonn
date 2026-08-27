@@ -130,7 +130,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="bar">
-        <span className="logo">Rack</span>
+        <span className="logo">Pasand</span>
         <div className="bar-actions">
           <button
             className={"pill-btn" + (activeFilterCount ? " active" : "")}

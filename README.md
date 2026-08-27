@@ -1,9 +1,9 @@
-# Rack
+# Pasand
 
-Tinder-style shopping for Pakistani clothing brands. Swipe right to add to your
-bag, left to skip. The feed learns your taste (brand / category / price band) and
-re-ranks. One cart across Khaadi, Limelight, Outfitters, Sapphire, Gul Ahmed with
-**one combined shipping fee**.
+Tinder-style shopping for Pakistani clothing brands. Swipe right to keep (adds to
+your bag), left to skip. The feed learns your **pasand** — brand, category, price
+band — and re-ranks. One cart across Outfitters, Sapphire, Gul Ahmed, J. and
+Khaadi with **one combined shipping fee**.
 
 ## Run
 
@@ -12,23 +12,25 @@ npm install
 npm run dev
 ```
 
-Open the printed localhost URL. Vite + React + TypeScript, no backend — mock data
-in `src/products.ts`, taste model + cart persistence in `src/prefs.ts`
-(localStorage).
+Open the printed localhost URL. Vite + React + TypeScript, no backend — catalogue
+in `src/products.ts` (real product images + store links), taste model + cart
+persistence in `src/prefs.ts` (localStorage).
 
 ## Layout
 
 | File | What |
 | --- | --- |
-| `src/App.tsx` | State, deck filtering + ranking, cart |
-| `src/components/Deck.tsx` | Swipe card stack (pointer drag + fling) |
+| `src/App.tsx` | State, deck filtering + ranking, bag, onboarding gate |
+| `src/components/Onboarding.tsx` | Name / age / gender / favourite stores → seeds the feed |
+| `src/components/Deck.tsx` | Swipe card stack (pointer drag + fling, tap = details) |
+| `src/components/ProductDetail.tsx` | Full product modal with out-link to the store |
 | `src/components/FilterSheet.tsx` | Brand / size / price filters |
-| `src/components/CartView.tsx` | Cart grouped by brand, combined-shipping math |
-| `src/products.ts` | Mock catalogue + per-brand shipping |
-| `src/prefs.ts` | `learn()`, `scoreProduct()`, `topTags()`, cart storage |
-| `src/index.css` | All styling (design system: terracotta `#c65d3b`) |
+| `src/components/CartView.tsx` | `BagContents` — bag grouped by brand, combined-shipping math |
+| `src/products.ts` | 25-item menswear catalogue (5 per store) + per-brand shipping |
+| `src/prefs.ts` | `learn()`, `scoreProduct()`, `topTags()`, profile + cart storage |
+| `src/index.css` | All styling (Tinder pink→orange theme) |
 
 ## Split
 
 - **UI:** `index.css`, component markup, animations
-- **Functional:** real product data, checkout, auth, persistence, backend
+- **Functional:** real product feeds per store, checkout, auth, persistence, backend

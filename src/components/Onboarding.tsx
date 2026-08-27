@@ -36,7 +36,7 @@ export default function Onboarding({
   return (
     <div className="onb">
       <div className="onb-card">
-        <span className="onb-logo">Rack</span>
+        <span className="onb-logo">Pasand</span>
         <h1>Let’s set up your feed</h1>
         <p className="muted">
           Four quick things — the deck starts tuned to you and keeps learning as
