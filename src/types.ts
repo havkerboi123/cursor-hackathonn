@@ -1,17 +1,11 @@
 export type Brand =
-  | "Khaadi"
-  | "Limelight"
   | "Outfitters"
   | "Sapphire"
-  | "Gul Ahmed";
+  | "Gul Ahmed"
+  | "J."
+  | "Khaadi";
 
-export type Category =
-  | "Kurta"
-  | "Lawn Suit"
-  | "Pret"
-  | "Unstitched"
-  | "Bottoms"
-  | "Dupatta";
+export type Category = string;
 
 export type Size = "XS" | "S" | "M" | "L" | "XL";
 
@@ -23,6 +17,7 @@ export interface Product {
   price: number; // PKR
   sizes: Size[];
   image: string;
+  link: string; // real product / store page
   colors: [string, string]; // gradient shown if the image fails to load
   shipsFrom: string;
   shipping: number; // PKR, per brand

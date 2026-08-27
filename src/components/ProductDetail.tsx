@@ -71,6 +71,15 @@ export default function ProductDetail({
             Add it to your bag and everything ships together for one flat fee.
           </p>
 
+          <a
+            className="pd-link"
+            href={product.link}
+            target="_blank"
+            rel="noreferrer noopener"
+          >
+            View on {product.brand} ↗
+          </a>
+
           <div className="pd-actions">
             <button className="ghost" onClick={() => onSkip(product)}>
               Skip
