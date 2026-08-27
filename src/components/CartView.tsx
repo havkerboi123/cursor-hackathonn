@@ -54,11 +54,9 @@ export default function CartView({
                 <div
                   className="li-thumb"
                   style={{
-                    background: `linear-gradient(150deg, ${it.product.colors[0]}, ${it.product.colors[1]})`,
+                    backgroundImage: `url("${it.product.image}"), linear-gradient(150deg, ${it.product.colors[0]}, ${it.product.colors[1]})`,
                   }}
-                >
-                  {it.product.emoji}
-                </div>
+                />
                 <div className="li-body">
                   <span className="li-name">{it.product.name}</span>
                   <span className="muted">Size {it.size}</span>

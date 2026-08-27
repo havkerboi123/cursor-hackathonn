@@ -22,8 +22,8 @@ export interface Product {
   category: Category;
   price: number; // PKR
   sizes: Size[];
-  colors: [string, string]; // gradient stops for the card "photo"
-  emoji: string;
+  image: string;
+  colors: [string, string]; // gradient shown if the image fails to load
   shipsFrom: string;
   shipping: number; // PKR, per brand
 }

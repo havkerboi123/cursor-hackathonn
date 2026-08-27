@@ -14,30 +14,35 @@ function CardFace({ p, behind }: { p: Product; behind?: boolean }) {
       <div
         className="card-photo"
         style={{
-          background: `linear-gradient(150deg, ${p.colors[0]}, ${p.colors[1]})`,
+          backgroundImage: `url("${p.image}"), linear-gradient(150deg, ${p.colors[0]}, ${p.colors[1]})`,
         }}
       >
-        <span className="card-emoji">{p.emoji}</span>
-        <span className="brand-tag">{p.brand}</span>
-        <div className="swipe-stamp like">ADD</div>
-        <div className="swipe-stamp nope">SKIP</div>
-      </div>
-      <div className="card-info">
-        <div className="card-row">
-          <h2>{p.name}</h2>
-          <span className="price">PKR {p.price.toLocaleString()}</span>
+        <div className="card-top">
+          <span className="chip store">{p.brand}</span>
+          <span className="chip cat">{p.category}</span>
         </div>
-        <div className="card-row sub">
-          <span className="muted">{p.category}</span>
-          <div className="size-pills">
-            {p.sizes.map((s) => (
-              <span key={s} className="size-pill">
-                {s}
-              </span>
-            ))}
+
+        <div className="tint like" />
+        <div className="tint nope" />
+        <div className="stamp like">LIKE</div>
+        <div className="stamp nope">NOPE</div>
+
+        <div className="card-bottom">
+          <div className="cb-row">
+            <h2>{p.name}</h2>
+            <span className="price">PKR {p.price.toLocaleString()}</span>
+          </div>
+          <div className="cb-row meta">
+            <span className="store-line">{p.brand}</span>
+            <div className="size-pills">
+              {p.sizes.map((s) => (
+                <span key={s} className="size-pill">
+                  {s}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-        <div className="ships">Ships from {p.shipsFrom}</div>
       </div>
     </div>
   );
@@ -54,20 +59,24 @@ export default function Deck({
 }) {
   const [index, setIndex] = useState(0);
   const topRef = useRef<HTMLDivElement>(null);
-  const drag = useRef({ x: 0, active: false, startX: 0, startY: 0 });
+  const drag = useRef({ x: 0, active: false, startX: 0 });
 
   const current = products[index];
   const next = products[index + 1];
 
-  function setTransform(dx: number, animate: boolean) {
+  function paint(dx: number, animate: boolean) {
     const el = topRef.current;
     if (!el) return;
-    el.style.transition = animate ? "transform .32s ease, opacity .32s ease" : "none";
-    el.style.transform = `translate(${dx}px, ${dx * 0.05}px) rotate(${dx / 22}deg)`;
-    el.style.setProperty("--like", String(clamp(dx / 110, -1, 1)));
+    el.style.transition = animate
+      ? "transform .3s ease, opacity .3s ease"
+      : "none";
+    el.style.transform = `translate(${dx}px, ${Math.abs(dx) * 0.04}px) rotate(${
+      dx / 18
+    }deg)`;
+    el.style.setProperty("--like", String(clamp(dx / 120, -1, 1)));
   }
 
-  function reset() {
+  function resetStyle() {
     const el = topRef.current;
     if (!el) return;
     el.style.transition = "none";
@@ -77,63 +86,70 @@ export default function Deck({
   }
 
   function fling(dir: Dir) {
+    if (!current) return;
     const el = topRef.current;
     if (el) {
-      el.style.transition = "transform .34s ease, opacity .34s ease";
-      el.style.transform = `translate(${dir === "right" ? 720 : -720}px, 40px) rotate(${
-        dir === "right" ? 26 : -26
-      }deg)`;
+      el.style.transition = "transform .35s ease, opacity .35s ease";
+      el.style.transform = `translate(${
+        dir === "right" ? 140 : -140
+      }vw, 12vh) rotate(${dir === "right" ? 22 : -22}deg)`;
       el.style.opacity = "0";
     }
     onSwipe(current, dir);
     window.setTimeout(() => {
       setIndex((i) => i + 1);
-      reset();
+      resetStyle();
     }, 300);
   }
 
-  function onPointerDown(e: ReactPointerEvent) {
-    drag.current = { x: 0, active: true, startX: e.clientX, startY: e.clientY };
+  function onDown(e: ReactPointerEvent) {
+    drag.current = { x: 0, active: true, startX: e.clientX };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
-  function onPointerMove(e: ReactPointerEvent) {
+  function onMove(e: ReactPointerEvent) {
     if (!drag.current.active) return;
     drag.current.x = e.clientX - drag.current.startX;
-    setTransform(drag.current.x, false);
+    paint(drag.current.x, false);
   }
-  function onPointerUp() {
+  function onUp() {
     if (!drag.current.active) return;
     drag.current.active = false;
     const dx = drag.current.x;
-    if (Math.abs(dx) > 105) fling(dx > 0 ? "right" : "left");
-    else setTransform(0, true);
+    if (Math.abs(dx) > 110) fling(dx > 0 ? "right" : "left");
+    else paint(0, true);
   }
 
   if (!current) return <div className="deck empty">{onEmpty}</div>;
 
   return (
     <div className="deck">
-      {next && (
-        <div className="card">
-          <CardFace p={next} behind />
+      <div className="card-stack">
+        {next && (
+          <div className="card">
+            <CardFace p={next} behind />
+          </div>
+        )}
+        <div
+          className="card top"
+          ref={topRef}
+          onPointerDown={onDown}
+          onPointerMove={onMove}
+          onPointerUp={onUp}
+          onPointerCancel={onUp}
+        >
+          <CardFace p={current} />
         </div>
-      )}
-      <div
-        className="card top"
-        ref={topRef}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-      >
-        <CardFace p={current} />
       </div>
 
       <div className="deck-actions">
         <button className="fab skip" onClick={() => fling("left")} aria-label="Skip">
           ✕
         </button>
-        <button className="fab add" onClick={() => fling("right")} aria-label="Add to cart">
+        <button
+          className="fab add"
+          onClick={() => fling("right")}
+          aria-label="Add to cart"
+        >
           ♥
         </button>
       </div>
